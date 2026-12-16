@@ -1,6 +1,7 @@
 name: Build Android APK
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -9,12 +10,21 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.1"
+      - name: Download Android SDK components
+        shell: bash
+        run: |
+          sdk="$(mktemp -d)"
+          curl --retry 3 -fsSL https://dl.google.com/android/repository/platform-35_r02.zip -o "$sdk/platform.zip"
+          curl --retry 3 -fsSL https://dl.google.com/android/repository/build-tools_r35.0.1_linux.zip -o "$sdk/tools.zip"
+          unzip -q "$sdk/platform.zip" -d "$sdk"
+          unzip -q "$sdk/tools.zip" -d "$sdk"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_JAR=$sdk/android-35/android.jar" >> "$GITHUB_ENV"
+          echo "ANDROID_BUILD_TOOLS=$sdk/android-15" >> "$GITHUB_ENV"
       - name: Build, test and verify signature
         run: bash build.sh
